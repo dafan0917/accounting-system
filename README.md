@@ -6,14 +6,23 @@
 
 - `accounting_system/advertising/` 保存广告监控模块的取数、对账和报告代码。
 - `accounting_system/accounting.py` 提供会计正式环境登录和通用分页查询，供各业务模块复用。
-- `config/advertising/` 和 `reports/advertising/` 分别存放广告汇率配置和报告。
+- `config/exchange-rates/` 保存从会计系统同步的月度汇率，`reports/advertising/` 保存广告报告。
 
 后续沃尔玛业务可新增同级的 `accounting_system/walmart/` 模块，在统一入口注册相应命令。
+
+## 汇率同步
+
+```powershell
+python -m accounting_system exchange-rates
+python -m accounting_system exchange-rates --month 2026-11
+```
+
+先读取会计系统汇率列表，再将列表 `id` 传给详情接口的 `rateId` 分页查询历史。按 `month` 和币种保存「我的汇率」`myRate`，同月同币种以当前列表返回的值为准。同步结果按月写入 `config/exchange-rates/YYYY-MM.local.json`。
 
 ## 广告监控
 
 1. 在项目目录复制 `.env.example` 为 `.env`，填写会计账号及领星请求头信息，也可以直接设置同名环境变量。新目录没有 `.env` 时会读取旁边原广告项目已有的 `.env`。
-2. 示例汇率位于 `config/advertising/rates.example.json`，覆盖 2026 年 11、12 月。自定义汇率通过 `--rates` 指定。
+2. 对账优先使用已同步的同月汇率。没有同步到的币种按同月份的 `config/advertising/rates.example.json` 补全。使用 `--rates` 可指定本次查询使用的完整汇率文件。
 3. 在项目目录运行以下命令。历史归属默认使用本机 DBX 已配置的 `prod-jt` 连接。
 
 ```powershell
