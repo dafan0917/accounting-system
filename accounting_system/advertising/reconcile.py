@@ -4,12 +4,12 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
-import json
 from pathlib import Path
 import sys
 import unicodedata
 
 from ..config import load_env
+from ..exchange_rates import load_rates
 from .clients import AdvertisingAccounting, Lingxing, METRICS, ownership_history
 from .report import amount, missing_spend_sources, render
 
@@ -114,7 +114,8 @@ def find_owner_id(names, owner_name):
 def reconcile(args):
     days = [(args.start + timedelta(days=i)).isoformat()
             for i in range((args.end - args.start).days + 1)]
-    rates = json.loads(args.rates.read_text(encoding="utf-8"), parse_float=str)
+    months = {day[:7] for day in days}
+    rates = load_rates(args.rates, args.reference_rates, args.synced_rates, months)
     account = AdvertisingAccounting()
     users = account.owners()
     names = {str(u["id"]): u.get("nickname") for u in users}
@@ -145,7 +146,7 @@ def reconcile(args):
     selected = {sid for day in assignments.values() for s in day.values() for sid, _ in s}
     ready = {sid: catalog[sid] for sid in selected if catalog[sid].get("profile") and catalog[sid].get("currency")}
     for currency in {s["currency"] for s in ready.values()}:
-        for month in {day[:7] for day in days}:
+        for month in months:
             rate = money(rates.get(month, {}).get(currency))
             if rate is None or rate <= 0:
                 raise ValueError(f"缺少 {month} 的 {currency}→CNY 汇率")
@@ -244,12 +245,13 @@ def reconcile(args):
     return 2 if errors else 0
 
 
-def add_arguments(parser, *, env=Path(".env"), rates=Path("rates.example.json"), reports=Path("reports")):
+def add_arguments(parser, *, env=Path(".env"), rates=Path("rates.example.json"), synced_rates=None,
+                  reports=Path("reports")):
     parser.add_argument("--from", "--date", dest="start", type=date.fromisoformat, required=True,
                         help="单日或起始日期，格式 YYYY-MM-DD")
     parser.add_argument("--to", dest="end", type=date.fromisoformat, help="结束日期，包含当天")
     parser.add_argument("--env", type=Path, default=env)
-    parser.add_argument("--rates", type=Path, default=rates)
+    parser.add_argument("--rates", type=Path, help="指定汇率文件，覆盖默认同步和历史汇率配置")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--ownership", choices=("historical", "current"), default="historical")
     parser.add_argument("--difference", choices=("dashboard", "campaign"), default="campaign")
@@ -258,7 +260,7 @@ def add_arguments(parser, *, env=Path(".env"), rates=Path("rates.example.json"),
     owner.add_argument("--owner", help="会计系统负责人姓名，按完整姓名匹配")
     owner.add_argument("--owner-id", help="会计系统负责人 ID，0 表示未分配")
     parser.add_argument("--workers", type=int, default=8)
-    parser.set_defaults(reports_dir=reports)
+    parser.set_defaults(reports_dir=reports, reference_rates=rates, synced_rates=synced_rates)
 
 
 def run(args, parser):

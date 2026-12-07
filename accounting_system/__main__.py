@@ -2,7 +2,8 @@
 import argparse
 from pathlib import Path
 
-from .advertising.reconcile import add_arguments, run
+from . import exchange_rates
+from .advertising import reconcile
 
 
 def main(argv=None):
@@ -14,10 +15,14 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(description="经营会计系统")
     modules = parser.add_subparsers(dest="module", required=True)
+    rates_directory = root / "config" / "exchange-rates"
     advertising = modules.add_parser("advertising", help="广告监控数据查询与对账")
-    add_arguments(advertising, env=env, rates=root / "config" / "advertising" / "rates.example.json",
-                  reports=root / "reports" / "advertising")
-    advertising.set_defaults(handler=run, module_parser=advertising)
+    reconcile.add_arguments(advertising, env=env, rates=root / "config" / "advertising" / "rates.example.json",
+                            synced_rates=rates_directory, reports=root / "reports" / "advertising")
+    advertising.set_defaults(handler=reconcile.run, module_parser=advertising)
+    rates = modules.add_parser("exchange-rates", help="从正式会计系统同步我的汇率")
+    exchange_rates.add_arguments(rates, env=env, directory=rates_directory)
+    rates.set_defaults(handler=exchange_rates.run, module_parser=rates)
     args = parser.parse_args(argv)
     return args.handler(args, args.module_parser)
 

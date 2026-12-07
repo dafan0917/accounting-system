@@ -20,10 +20,10 @@ class Accounting:
             raise RuntimeError(f"会计登录失败，业务状态码 {result.get('code')}")
         self.headers = {"authorization": f"Bearer {token}"}
 
-    def pages(self, path, params=()):
+    def pages(self, path, params=(), *, page_size=100):
         page, received = 1, 0
         while True:
-            query = urlencode([*params, ("pageNo", page), ("pageSize", 100)])
+            query = urlencode([*params, ("pageNo", page), ("pageSize", page_size)])
             result = get_json(f"{ACCOUNT}{path}?{query}", self.headers)
             if result.get("code") != 0:
                 raise RuntimeError(f"会计接口 {path} 返回状态码 {result.get('code')}")
