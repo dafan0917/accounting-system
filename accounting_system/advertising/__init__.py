@@ -1,1 +1,0 @@
-"""Advertising monitoring and reconciliation."""

@@ -15,4 +15,5 @@ venv/
 .idea/
 .pytest_cache/
 reports/
+/data/walmart/dianxiaomi/
 logs/
